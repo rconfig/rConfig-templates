@@ -113,5 +113,64 @@ honouring it means discovering nothing. It is the only place a deliberately set 
 and it exists so an estate upgrading from an older release keeps collecting while its templates are
 updated. Update the template when you see the warning.
 
+## SAOS packet cards (Ciena 6500)
+
+Pro only, from V8.5.1. Older releases ignore the `saos` section and collect TL1 only.
+
+A 6500 with packet cards runs SAOS on them, grouped into equipment groups, and TL1 does not
+return their configuration. The `saos` section adds a second step to the backup: once the TL1
+backup has succeeded and been saved, rConfig opens an SSH session to the node's SAOS CLI and
+collects from every equipment group.
+
+**The commands come from the Command Group, marked with a `saos:` prefix.** TL1 skips them and the
+SAOS step runs only them:
+
+```text
+RTRV-EQPT::ALL:100;
+saos:config show
+```
+
+Each `saos:` command is saved as its own configuration, like any other command, with one block per
+equipment group under a `### SAOS shelf 1 group 2 ###` header. With the section on and no `saos:`
+command, rConfig still discovers the groups and shows them on the device page, but saves nothing.
+
+**The sequence**, for each device:
+
+1. Connect to `port` (20002 by default; the device port override does not apply) and log in. The
+   SSH login follows `sshAuth`, and rConfig answers the in-session `Login:` and `Password:`
+   prompts if the node shows them.
+2. For an RNE, hop from the gateway with `rneHopCmd` (`telnet {ip} 10010`) to the RNE's own
+   address and log in again. An RNE uses its gateway's credentials and its gateway's template,
+   which rConfig gives it when it creates the device. An RNE with no address of its own is skipped.
+3. Run `discoveryCmd` to list the equipment groups.
+4. In each group: `contextCmd`, `pagingCmd`, every `saos:` command, `resetPagingCmd`,
+   `contextExitCmd`.
+
+**A SAOS problem never fails the backup.** The TL1 configuration is saved before SAOS starts. If
+anything goes wrong (no session slot, a login failure, a group that is not active, an output line
+matching `errorPattern`, a time limit), no SAOS output is saved for that run, and the reason is
+logged and shown on the device page. Device status, failure notifications and the TL1
+configuration are untouched. It is all or nothing: one failed group means no SAOS output at all,
+rather than a partial set that would diff as deletions.
+
+**Three time limits.** `timeout` is an idle timeout, so a long config that keeps arriving is not
+cut off. `maxCommandTime` (600 seconds) ends one command that never stops sending. `maxRunTime`
+(1200 seconds, at most 1700) ends the whole step, including any wait for a session slot.
+
+**Connection limits.** SAOS sessions have their own cap, `maxConnections` (default 5), separate
+from `tl1MaxConnections` and set on the gateway's template. A device that finds no free slot
+waits, then gives up SAOS for that run.
+
+```yaml
+saos:
+  enabled: "on"
+  port: 20002
+  maxConnections: 5
+```
+
+Every other key has a working default. The full list is in [TEMPLATES.md](TEMPLATES.md#saos-1),
+and [`ciena/ciena-6500-tl1-ssh-saos.yml`](../ciena/ciena-6500-tl1-ssh-saos.yml) carries all of
+them with comments.
+
 See [TEMPLATES.md](TEMPLATES.md) for what each key means and [CONTRIBUTING.md](CONTRIBUTING.md)
 before submitting a change.

@@ -84,6 +84,9 @@ product pins it: a seeder or an import that references a path needs a ref that d
   repository is standalone, so tags are unprefixed. Never create a lightweight tag.
 - **The version lives in two places and both are bumped together**: the root `VERSION` file and
   the newest heading in `CHANGELOG.md`. Do this before tagging, not after.
+- **Keep `CHANGELOG.md` entries brief.** One line per item: what changed, the path, the minimum
+  version and the ticket. No rationale, key lists or per-file doc updates; detail lives in the
+  docs and the commit.
 - **Semantic versioning applies to paths, not to content.** A renamed or deleted template is a
   MAJOR change, because it breaks anything pinning the old path. A new template or a corrected
   display name is MINOR. A comment or documentation fix is PATCH.

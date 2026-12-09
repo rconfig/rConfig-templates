@@ -51,7 +51,7 @@ LEGEND = "docs/TEMPLATES.md"
 NEW_KEY_PROCESS = "see 'Requesting a new key' in " + LEGEND
 
 # ---------------------------------------------------------------------------
-# The legend: 53 keys across 8 sections, from docs/TEMPLATES.md
+# The legend: 73 keys across 9 sections, from docs/TEMPLATES.md
 # ---------------------------------------------------------------------------
 
 ALLOWED = {
@@ -80,6 +80,13 @@ ALLOWED = {
     "options": {"AnsiHost", "setWindowSize", "setTerminalDimensions"},
     "failure_criteria": {"exit_codes", "error_patterns", "success_patterns"},
     "snippet_errors": {"error_patterns", "warning_patterns"},
+    # Ciena 6500 SAOS packet-card collection after a TL1 backup, Pro V8.5.1+ (RCO-2432).
+    "saos": {
+        "enabled", "port", "sshAuth", "timeout", "contextTimeout", "maxCommandTime",
+        "maxRunTime", "maxConnections", "linebreak", "loginPrompt", "passwordPrompt",
+        "rneHopCmd", "discoveryCmd", "contextCmd", "contextExitCmd", "pagingCmd",
+        "resetPagingCmd", "errorPattern", "ignoreLinePattern",
+    },
 }
 
 DEPRECATED = {"config": {"pagerPrompt", "pagerPromptCmd"}}
@@ -119,10 +126,24 @@ MANDATORY = {
 KNOWN_PROTOCOLS = set(MANDATORY)
 
 # Keys whose value must be the string "on" or "off", never a YAML boolean.
-ONOFF_KEYS = [("auth", "enable"), ("config", "paging"), ("auth", "hpAnyKeyStatus"), ("connect", "kexOverride")]
+ONOFF_KEYS = [
+    ("auth", "enable"), ("config", "paging"), ("auth", "hpAnyKeyStatus"), ("connect", "kexOverride"),
+    ("saos", "enabled"),
+]
 
 # Optional keys restricted to a fixed set of string values, as (section, key): allowed values.
-ENUM_KEYS = {("config", "commandLinebreak"): ("r", "n", "rn")}
+ENUM_KEYS = {
+    ("config", "commandLinebreak"): ("r", "n", "rn"),
+    ("saos", "sshAuth"): ("auto", "password", "none"),
+    ("saos", "linebreak"): ("r", "n"),
+}
+
+# Optional keys whose value must contain every listed placeholder. rConfig falls back to its
+# default command when one is missing, so the value written is silently never sent.
+PLACEHOLDER_KEYS = {
+    ("saos", "rneHopCmd"): ("{ip}",),
+    ("saos", "contextCmd"): ("{shelf}", "{group}"),
+}
 
 # Optional keys whose value must be a list of non-empty strings. rConfig drops anything else
 # without an error, so a pattern written as a bare string or a number is silently never checked.
@@ -301,6 +322,14 @@ def check_values(rel, doc, rep):
         v = doc[section][key]
         if v not in allowed:
             rep.error(rel, f"'{section}.{key}' is {v!r}, expected one of {', '.join(allowed)}")
+
+    for (section, key), placeholders in PLACEHOLDER_KEYS.items():
+        if key not in (doc.get(section) or {}):
+            continue
+        v = doc[section][key]
+        missing = [p for p in placeholders if not isinstance(v, str) or p not in v]
+        if missing:
+            rep.error(rel, f"'{section}.{key}' must contain {', '.join(missing)}, rConfig ignores it otherwise")
 
     for section, key in STRING_LIST_KEYS:
         if key not in (doc.get(section) or {}):

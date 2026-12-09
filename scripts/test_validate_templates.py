@@ -146,5 +146,60 @@ class SnippetErrorsTest(unittest.TestCase):
                 self.assertIn("% Invalid input detected", doc["snippet_errors"]["error_patterns"])
 
 
+class SaosTest(unittest.TestCase):
+    """saos is read by rConfig Pro V8.5.1+ after a TL1 backup on a Ciena 6500. rConfig falls back
+    to the default for any unusable value without an error, so the validator rejects them. See
+    RCO-2432."""
+
+    def tl1_doc(self, saos):
+        return {
+            "main": {"name": "Test", "desc": "Test"},
+            "connect": {"protocol": "tl1", "port": 22000, "timeout": 15},
+            "saos": saos,
+        }
+
+    def test_shipped_template_is_clean_and_carries_every_key(self):
+        with open(os.path.join(vt.REPO, "ciena", "ciena-6500-tl1-ssh-saos.yml")) as f:
+            doc = yaml.load(f, Loader=vt.RConfigLoader)
+
+        rep = check(doc)
+
+        self.assertEqual(rep.errors, [])
+        self.assertEqual(set(doc["saos"]), vt.ALLOWED["saos"])
+
+    def test_enabled_must_be_the_string_on_or_off(self):
+        for value in (True, "yes"):
+            with self.subTest(value=value):
+                rep = check(self.tl1_doc({"enabled": value}))
+
+                self.assertEqual(len(rep.errors), 1, rep.errors)
+                self.assertIn("'saos.enabled'", rep.errors[0])
+
+    def test_ssh_auth_and_linebreak_are_restricted(self):
+        for key, value in (("sshAuth", "keyboard"), ("linebreak", "rn")):
+            with self.subTest(key=key):
+                rep = check(self.tl1_doc({"enabled": "on", key: value}))
+
+                self.assertEqual(len(rep.errors), 1, rep.errors)
+                self.assertIn(f"'saos.{key}' is {value!r}", rep.errors[0])
+
+    def test_commands_must_keep_their_placeholders(self):
+        for key, value, missing in (
+            ("rneHopCmd", "telnet 10.0.0.1 10010", "{ip}"),
+            ("contextCmd", "equipmentgroup set shelf {shelf}", "{group}"),
+        ):
+            with self.subTest(key=key):
+                rep = check(self.tl1_doc({"enabled": "on", key: value}))
+
+                self.assertEqual(len(rep.errors), 1, rep.errors)
+                self.assertIn(f"'saos.{key}' must contain {missing}", rep.errors[0])
+
+    def test_unknown_key_in_the_section_is_rejected(self):
+        rep = check(self.tl1_doc({"enabled": "on", "maxTime": 60}))
+
+        self.assertEqual(len(rep.errors), 1, rep.errors)
+        self.assertIn("unknown key 'saos.maxTime'", rep.errors[0])
+
+
 if __name__ == "__main__":
     unittest.main()

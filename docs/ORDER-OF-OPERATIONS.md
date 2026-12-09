@@ -119,6 +119,8 @@ Pro only. Entry point `Tl1ConnectionManager::tl1ConnectionAndOutput()`.
 | 6 | TL1 `ACT-USER` login, tagged with a CTAG | device credentials | `TL1/Login.php:68-84` |
 | 7 | Send commands, correlating each response by CTAG | none | `TL1/SendCommand.php` |
 | 8 | Neighbour discovery, if this node is a gateway | `connect.tl1Gateway`, `connect.tl1NeighbourCmd` | `TL1/Connect.php:93-97`, `TL1/Tl1NeighbourDiscovery.php` |
+| 9 | Save the TL1 output | none | `DeviceConfigDownload.php` |
+| 10 | SAOS step, Pro V8.5.1+: a separate SSH session that runs the `saos:` commands in every equipment group. Only after a successful TL1 collection, and its failure never fails the backup. See [TL1.md](TL1.md#saos-packet-cards-ciena-6500) | `saos.*` | `Saos/SaosBackupHook.php`, `Saos/SaosConnectionManager.php` |
 
 TL1 reads **no** key from `auth`, `config`, `options` or `vt100`. Paging, enable mode, save and
 exit are all meaningless in a TL1 template. If you copy a working SSH template as a starting

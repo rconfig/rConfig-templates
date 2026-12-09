@@ -10,6 +10,14 @@ A major version here means paths changed. Every rename and deletion is mapped in
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-09
+
+No paths changed. Nothing to re-point.
+
+### Added
+- `ciena/ciena-6500-tl1-ssh-saos.yml`: Ciena 6500 TL1 plus SAOS packet-card config. Pro V8.5.1+.
+- The `saos` section (19 keys), documented and validated (RCO-2432).
+
 ## [2.2.2] - 2026-11-16
 
 No paths changed. Nothing to re-point.

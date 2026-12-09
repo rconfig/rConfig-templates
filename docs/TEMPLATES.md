@@ -137,6 +137,13 @@ snippet one line at a time and checks the reply to each. Without it, snippets ar
 and reported as not checked. Optional as a whole. Not to be confused with `failure_criteria`,
 which judges script runs and has different matching rules.
 
+### `saos`
+
+Ciena 6500 packet cards, Pro V8.5.1 and later, `tl1` templates only. After a successful TL1
+backup, rConfig opens a second session to the node's SAOS CLI and runs the Command Group's
+`saos:` commands in every equipment group. Optional as a whole: without the section, or with
+`enabled` off, nothing changes. See [TL1.md](TL1.md#saos-packet-cards-ciena-6500).
+
 ---
 
 ## `main`
@@ -283,13 +290,48 @@ A line with no prompt before `connect.timeout` is recorded as a warning and the 
 
 ---
 
+## `saos`
+
+Ciena 6500 SAOS packet-card collection. Pro only, from V8.5.1, `tl1` templates only. The whole
+section is optional, and so is every key in it. Core and earlier Pro versions ignore it without
+an error, so a template that carries it still collects TL1 there.
+
+rConfig never rejects a value in this section. Anything unusable (a non-number, a value out of
+range, a regex that does not compile, a command missing its placeholder) falls back to the
+default without an error, so a typo cannot stop the TL1 backup. The validator rejects the
+mistakes it can see.
+
+| Key | Type | Values | Mandatory / Default | Protocols | Edition | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| `enabled` | string | `on`, `off` | Optional, default `off` | tl1 | **Pro only**, V8.5.1+ | Turns the SAOS step on. Read tolerantly (`on`, `yes`, `true`, `1`), but write `on` or `off`. `Saos/SaosParams.php` |
+| `port` | int | 1 to 65535 | Optional, default `20002` | tl1 | **Pro only**, V8.5.1+ | The node's SAOS CLI SSH port. Comes only from this key: the device port override applies to TL1, not here. `Saos/SaosParams.php` |
+| `sshAuth` | string | `auto`, `password`, `none` | Optional, default `auto` | tl1 | **Pro only**, V8.5.1+ | SSH authentication on the SAOS port. `auto` tries without a password, then with it. `none` relies on the in-session `Login:` prompt, which rConfig answers in every mode if it appears. `Saos/SaosSession.php` |
+| `timeout` | int | seconds | Optional, default `30` | tl1 | **Pro only**, V8.5.1+ | An idle timeout: a read gives up after this long with no output, and every new packet restarts the wait. Also the connect timeout. `Saos/SaosSession.php` |
+| `contextTimeout` | int | seconds | Optional, default `30` | tl1 | **Pro only**, V8.5.1+ | Total wait for the prompt after entering or leaving an equipment group. `Saos/SaosSession.php` |
+| `maxCommandTime` | int | seconds | Optional, default `600` | tl1 | **Pro only**, V8.5.1+ | Hard limit on one command, even while output keeps arriving. Never lower than `timeout`; a smaller value is raised to it. `Saos/SaosParams.php` |
+| `maxRunTime` | int | clamped to 60 to 1700 | Optional, default `1200` | tl1 | **Pro only**, V8.5.1+ | Hard limit on the whole SAOS step: waiting for a session slot, connecting, logging in, the RNE hop, discovery and every group. Capped at 1700 so a run always ends inside the 1800-second slot lifetime. `Saos/SaosParams.php`, `Saos/SaosRunDeadline.php` |
+| `maxConnections` | int | clamped to 1 to 50 | Optional, default `5` | tl1 | **Pro only**, V8.5.1+ | Caps concurrent SAOS sessions to one gateway, separately from `tl1MaxConnections`. Set it on the GNE's template; RNEs inherit it. A run that finds no free slot waits, then skips SAOS for that run. `Saos/SaosGatewayConnections.php` |
+| `linebreak` | string | `r`, `n` | Optional, default `r` | tl1 | **Pro only**, V8.5.1+ | Line ending written after each SAOS command. Unrelated to `config.linebreak`. `Saos/SaosParams.php` |
+| `loginPrompt` | string | prompt text | Optional, default `Login:` | tl1 | **Pro only**, V8.5.1+ | The in-session username prompt, on the gateway and after the RNE hop. Matched literally, ignoring case. `Saos/SaosSession.php` |
+| `passwordPrompt` | string | prompt text | Optional, default `Password:` | tl1 | **Pro only**, V8.5.1+ | The in-session password prompt. Matched literally, ignoring case. `Saos/SaosSession.php` |
+| `rneHopCmd` | string | command with `{ip}` | Optional, default `telnet {ip} 10010` | tl1 | **Pro only**, V8.5.1+ | Sent at the gateway's `#` prompt to reach an RNE. `{ip}` becomes the RNE's own address. A value without `{ip}` is ignored. `Saos/SaosSession.php` |
+| `discoveryCmd` | string | command | Optional, default `equipmentgroup show` | tl1 | **Pro only**, V8.5.1+ | Lists the node's shelves and equipment groups. `Saos/EquipmentGroupParser.php` |
+| `contextCmd` | string | command with `{shelf}` and `{group}` | Optional, default `equipmentgroup set shelf {shelf} group {group}` | tl1 | **Pro only**, V8.5.1+ | Enters one equipment group. A value missing either placeholder is ignored. `Saos/SaosSession.php` |
+| `contextExitCmd` | string | command | Optional, default `exit` | tl1 | **Pro only**, V8.5.1+ | Leaves the group. `Saos/SaosSession.php` |
+| `pagingCmd` | string | command, or empty | Optional, default `system shell session set more off` | tl1 | **Pro only**, V8.5.1+ | Sent in each group before its commands. An empty string skips it. `Saos/SaosCollector.php` |
+| `resetPagingCmd` | string | command, or empty | Optional, default `system shell session set more on` | tl1 | **Pro only**, V8.5.1+ | Sent in each group after its commands. An empty string skips it. `Saos/SaosCollector.php` |
+| `errorPattern` | string | PCRE, no delimiters | Optional, default `^SHELL PARSER FAILURE` | tl1 | **Pro only**, V8.5.1+ | An output line that matches fails the SAOS step. Checked line by line, so `^` anchors to a line. `Saos/SaosCollector.php` |
+| `ignoreLinePattern` | string | PCRE, no delimiters | Optional, default `^! (Created\|On terminal):` | tl1 | **Pro only**, V8.5.1+ | Output lines that match are dropped before saving, so timestamps the node writes into its config do not show as changes. `Saos/SaosCollector.php` |
+
+---
+
 ## What each protocol actually reads
 
 | Protocol | Sections read | Edition |
 | --- | --- | --- |
 | `ssh` | `main`, `connect`, `auth`, `vt100`, `config`, `options`, plus `snippet_errors` on snippet sends (Pro V8.4.1+) | Core and Pro |
 | `telnet` | `main`, `connect`, `auth`, `vt100`, `config`, `options` (the last two only in part) | Core and Pro |
-| `tl1` | `main` and `connect` only. No `auth`, `config`, `options` or `vt100` key is read | Pro only |
+| `tl1` | `main` and `connect`, plus `saos` after a successful backup (Pro V8.5.1+). No `auth`, `config`, `options` or `vt100` key is read | Pro only |
 | `script` | `connect` and `failure_criteria` only. No connection object is built | Pro only |
 | `ftp` | `connect.protocol` only. Handled in the download path, never dispatched | Pro only |
 
@@ -436,11 +478,12 @@ This legend was compiled from a full read of the rConfig connection stack in bot
 | Updated | 2026-10-26: the `commandLinebreak`, `kexOverride` and `kexAlgorithms` rows, checked against rConfig Pro V8.4.1 and Core 8.2.19 |
 | Updated | 2026-10-26: the `snippet_errors` section, checked against rConfig Pro V8.4.1 (RCO-1534) |
 | Updated | 2026-11-15: switch value handling, protocol case and the `idleTimeout` spelling, checked against rConfig Pro V8.4.2 (RCO-1293, in V8.3.2) and Core 8.2.20 (`TemplateNormaliser`, in 8.2.16) |
+| Updated | 2026-12-09: the `saos` section, checked against rConfig Pro V8.5.1 (RCO-2432) |
 
-Coverage: 54 keys across 8 top-level sections. Core reads 36 of them, set out row by row in
-[EDITIONS.md](EDITIONS.md). The 18 that are Pro only are the four TL1 keys plus `tl1Vendor`, the
+Coverage: 73 keys across 9 top-level sections. Core reads 36 of them, set out row by row in
+[EDITIONS.md](EDITIONS.md). The 37 that are Pro only are the four TL1 keys plus `tl1Vendor`, the
 three fallback keys, `idletimeout` and `idleTimeout`, `sshAuth`, `syncToPromptOnLogin`, `promptSyncTimeout`, the
-three `failure_criteria` keys, and the two `snippet_errors` keys.
+three `failure_criteria` keys, the two `snippet_errors` keys, and the 19 `saos` keys.
 
 Line references point at the two codebases above. They are accurate as of those commits and will
 drift as the code changes. Re-verify against the evidence file before relying on a specific line.

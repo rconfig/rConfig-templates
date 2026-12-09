@@ -35,11 +35,12 @@ the directory it sits in.**
 | SSH key-exchange override (`kexOverride`, `kexAlgorithms`) | From 8.2.19 | From V8.3.3 | For devices whose SSH server hangs during key exchange. Earlier versions ignore the keys without an error. See [TEMPLATES.md](TEMPLATES.md) |
 | SSH command line ending (`commandLinebreak`) | From 8.2.19 | From V8.4.0 | Needed by devices such as Dell Force10 FTOS. Earlier versions ignore the key without an error, so a template that sets it fails there. See [TEMPLATES.md](TEMPLATES.md) |
 | Snippet error detection (`snippet_errors`) | No | From V8.4.1, SSH only | Reports a snippet send as Failed when the device rejects a line. Core, earlier Pro versions and telnet ignore the section without an error, so a template that carries it still works there, unchecked. See [TEMPLATES.md](TEMPLATES.md#snippet_errors-1) |
+| Ciena 6500 SAOS packet cards (`saos`) | No | From V8.5.1, `tl1` only | Collects SAOS config from 6500 packet cards after a TL1 backup. Earlier Pro versions ignore the section and collect TL1 only. See [TL1.md](TL1.md#saos-packet-cards-ciena-6500) |
 | `auth.sshPrivKey` | **Not supported** | Yes | Code to read this key is present in Core, but private key authentication is supported on Pro only. This is a support position, not a code gate: it may appear to work in Core and is still not supported there. The template lives in `pro-features/ssh-private-key/` |
 
-## The 18 Pro-only keys
+## The 37 Pro-only keys
 
-Of the 54 keys in [TEMPLATES.md](TEMPLATES.md), 18 are read only by Pro.
+Of the 73 keys in [TEMPLATES.md](TEMPLATES.md), 37 are read only by Pro.
 
 | Section | Keys |
 | --- | --- |
@@ -49,6 +50,7 @@ Of the 54 keys in [TEMPLATES.md](TEMPLATES.md), 18 are read only by Pro.
 | `config`, prompt sync | `syncToPromptOnLogin`, `promptSyncTimeout` |
 | `failure_criteria` | `exit_codes`, `error_patterns`, `success_patterns` |
 | `snippet_errors` | `error_patterns`, `warning_patterns` (from V8.4.1) |
+| `saos` | all 19 keys (from V8.5.1), see [TEMPLATES.md](TEMPLATES.md#saos-1) |
 
 **The other 36 keys are Core-capable.** Every key in `main`, `auth`, `vt100` and `options`, and
 every key in `config` apart from the two prompt-sync keys, is read by both editions.
@@ -78,7 +80,8 @@ the output, or by the absence of success patterns.
 
 **TL1.** A different protocol entirely, used by optical transport equipment. Carries its own
 transport selection, an optional gateway mode that discovers neighbouring nodes, and command
-correlation by tag rather than by prompt matching.
+correlation by tag rather than by prompt matching. On a Ciena 6500, the `saos` section adds the
+packet cards' SAOS config to the same backup (from V8.5.1).
 
 **Inbound-only devices.** For hardware that pushes its configuration to rConfig rather than being
 connected to. rConfig never dials out; reachability comes from ping instead.
