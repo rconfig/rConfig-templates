@@ -10,8 +10,8 @@
 
   <!-- Shields.io badges -->
   <p align="center">
-    <img src="https://img.shields.io/badge/vendors-39-blueviolet?style=for-the-badge&logo=yaml&logoColor=white" alt="Vendors Badge"/>
-    <img src="https://img.shields.io/badge/templates-77-blue?style=for-the-badge&logo=yaml&logoColor=white" alt="Templates Badge"/>
+    <img src="https://img.shields.io/badge/vendors-40-blueviolet?style=for-the-badge&logo=yaml&logoColor=white" alt="Vendors Badge"/>
+    <img src="https://img.shields.io/badge/templates-82-blue?style=for-the-badge&logo=yaml&logoColor=white" alt="Templates Badge"/>
   </p>
 
   <p align="center">
@@ -108,7 +108,7 @@ Every template declares a status in its header.
 | `community-tested` | Someone ran it against real hardware and reported the result |
 | `untested-starter` | A best guess at the right shape, not yet run against real hardware |
 
-**9 templates are currently `untested-starter`.** If you have the hardware, running one and
+**17 templates are currently `untested-starter`.** If you have the hardware, running one and
 filing a
 [template test report](https://github.com/rconfig/rConfig-templates/issues/new?template=template-test-report.yml)
 is the single most valuable small contribution you can make here. Reports are welcome whether the
@@ -134,7 +134,7 @@ hardware model belongs in the filename and when it does not.
 ## Template keys
 
 This README carries no key documentation. The full reference lives in
-[docs/TEMPLATES.md](docs/TEMPLATES.md): 73 keys across 9 sections, each with its type, accepted
+[docs/TEMPLATES.md](docs/TEMPLATES.md): 103 keys across 11 sections, each with its type, accepted
 values, default, and which protocols read it.
 
 If your device needs behaviour no existing key can express, open a
@@ -145,6 +145,12 @@ If your device needs behaviour no existing key can express, open a
 Ciena 6500, Infinera DTN-X and Cisco ONS 15454 are managed over TL1 rather than a CLI, which
 behaves differently enough to have its own guide: [docs/TL1.md](docs/TL1.md). Their templates sit
 with their vendor like everything else. TL1 is Pro only on every platform.
+
+## Metaswitch (Craft menu)
+
+Metaswitch Perimeta SBC, CFS and MVS log in to a numbered Craft menu, and Perimeta adds a tree
+CLI. rConfig reads them with its own `metaswitch` protocol, read-only, from Pro V8.5.1:
+[docs/METASWITCH.md](docs/METASWITCH.md). The templates are in [`metaswitch/`](metaswitch/).
 
 ## Community
 

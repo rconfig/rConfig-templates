@@ -134,7 +134,7 @@ def edition_for(body):
     text = "\n".join(body)
     proto = re.search(r"^\s*protocol\s*:\s*(\S+)", text, re.MULTILINE)
     proto = proto.group(1).strip().lower() if proto else ""
-    if proto in ("script", "tl1", "xftp"):
+    if proto in ("script", "tl1", "xftp", "metaswitch"):
         return "pro", proto
     if re.search(r"^\s*sshPrivKey\s*:", text, re.MULTILINE):
         return "pro", proto

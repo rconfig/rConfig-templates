@@ -144,6 +144,18 @@ backup, rConfig opens a second session to the node's SAOS CLI and runs the Comma
 `saos:` commands in every equipment group. Optional as a whole: without the section, or with
 `enabled` off, nothing changes. See [TL1.md](TL1.md#saos-packet-cards-ciena-6500).
 
+### `craft`
+
+Metaswitch Perimeta, CFS and MVS, Pro V8.5.1 and later, `metaswitch` templates only. How rConfig
+reads the numbered Craft menu: what a menu, confirm and result screen look like, which actions it
+may choose, and how long it waits. Every key has a default. See [METASWITCH.md](METASWITCH.md).
+
+### `cli`
+
+The Metaswitch Perimeta tree CLI, Pro V8.5.1 and later, `metaswitch` templates only. Without the
+section, `metaswitch:cli:` commands are refused. With it, rConfig enters the CLI from the Craft
+menu and runs only `show` commands. See [METASWITCH.md](METASWITCH.md).
+
 ---
 
 ## `main`
@@ -154,6 +166,8 @@ backup, rConfig opens a second session to the node's SAOS CLI and runs the Comma
 | `desc` | string | free text | Mandatory | ssh, telnet, tl1 | Core and Pro | UI description only. `SSH/Connect.php:86`, `Telnet/Connect.php:75`, `TL1/Connect.php:64`; Core `SSH/Connect.php:82`, `Telnet/Connect.php:72` |
 
 Script templates never build a connection object, so neither key is read for `protocol: script`.
+A `metaswitch` session does not read either key, but importing a template from GitHub reads both
+without a guard, so the validator requires them. `TemplateGithubController.php:148-149`
 
 ---
 
@@ -161,13 +175,13 @@ Script templates never build a connection object, so neither key is read for `pr
 
 | Key | Type | Values | Mandatory / Default | Protocols | Edition | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `protocol` | string | `ssh`, `telnet`, `script`, `tl1`, `ftp` | Mandatory | dispatcher | Core: `ssh`, `telnet`. Pro: all five | Trimmed and lowercased before dispatch from Pro V8.3.2 and Core 8.2.16, so `SSH` works there. **Earlier releases match case-sensitively**, so write it in lowercase. `ftp` has no dispatcher branch; it is handled earlier in the download path. `MainConnectionManager.php:50,56,62,68`; Core `:25,29`; `ConnectionParams.php:33`; `ProtocolFallbackConnectionManager.php:220-229` |
-| `port` | int | 1 to 65535 | Mandatory | ssh, telnet, tl1 | Core and Pro | A device port override always wins over this value. The per-protocol classes apply no range check to the override; only the fallback manager does. `SSH/Connect.php:90`, `Telnet/Connect.php:79`, `TL1/Connect.php:69`, `ProtocolFallbackConnectionManager.php:75-90` |
-| `timeout` | int | seconds | Mandatory on ssh, telnet, tl1. Default `30` on script | all | Core and Pro | Passed straight to the SSH2 constructor, and restored after prompt sync. Script uses it as a process timeout with its own default. `SSH/Connect.php:157`, `SSH/Login.php:91`, `Script/ScriptConnectionManager.php:33` |
+| `protocol` | string | `ssh`, `telnet`, `script`, `tl1`, `metaswitch`, `ftp` | Mandatory | dispatcher | Core: `ssh`, `telnet`. Pro: all six, `metaswitch` from V8.5.1 | `metaswitch` never uses the fallback manager, in either direction. Trimmed and lowercased before dispatch from Pro V8.3.2 and Core 8.2.16, so `SSH` works there. **Earlier releases match case-sensitively**, so write it in lowercase. `ftp` has no dispatcher branch; it is handled earlier in the download path. `MainConnectionManager.php:50,56,62,68`; Core `:25,29`; `ConnectionParams.php:33`; `ProtocolFallbackConnectionManager.php:220-229` |
+| `port` | int | 1 to 65535 | Mandatory on ssh, telnet, tl1. Default `22` on metaswitch | ssh, telnet, tl1, metaswitch | Core and Pro | A device port override always wins over this value. The per-protocol classes apply no range check to the override; only the fallback manager does. On `metaswitch` an out-of-range value, here or in the override, is ignored. `SSH/Connect.php:90`, `Telnet/Connect.php:79`, `TL1/Connect.php:69`, `ProtocolFallbackConnectionManager.php:75-90`, `Metaswitch/MetaswitchConnectionManager.php` |
+| `timeout` | int | seconds | Mandatory on ssh, telnet, tl1. Default `30` on script and metaswitch | all | Core and Pro | Passed straight to the SSH2 constructor, and restored after prompt sync. Script uses it as a process timeout with its own default. On `metaswitch` it is the SSH connect timeout only, clamped to 5 to 300; screen reads use `craft.timeout`. `SSH/Connect.php:157`, `SSH/Login.php:91`, `Script/ScriptConnectionManager.php:33`, `Metaswitch/MetaswitchParams.php` |
 | `isNonInteractiveMode` | string | truthy value | Optional, default none | ssh | Core and Pro | Switches command sending to a non-interactive exec instead of prompt-driven reads. Pro treats any truthy value as on, including the string `off`, so leave the key out to turn it off. See [noninteractive-ssh.md](noninteractive-ssh.md). Combines with `sshPrivKey` in the read-strategy order below. `SSH/Connect.php:91`, `SSH/SendCommand.php:24-50` |
 | `idletimeout` | int | seconds | Optional, default `30` | script | **Pro only** | Pro V8.3.2 and later also read the camelCase `idleTimeout`; when both are present the lowercase one wins. Earlier releases read only the lowercase spelling. `Script/ScriptConnectionManager.php` |
 | `idleTimeout` | int | seconds | Optional | script | **Pro only**, V8.3.2+ | Alternative spelling of `idletimeout`, read only when the lowercase key is absent. Older releases ignore it. `Script/ScriptConnectionManager.php` |
-| `sshAuth` | string | `none`, or anything else for password | Optional, default `password` | tl1 | **Pro only** | `none` skips transport authentication before the TL1 `ACT-USER` login. `TL1/Connect.php:70`, `Transport/SshTransport.php:33` |
+| `sshAuth` | string | tl1: `none`, or anything else for password. metaswitch: `password`, `auto` | Optional, default `password` | tl1, metaswitch | **Pro only** | `none` skips transport authentication before the TL1 `ACT-USER` login. On `metaswitch` (V8.5.1+), `auto` tries a login without a password first, then with it; any other value means `password`. `TL1/Connect.php:70`, `Transport/SshTransport.php:33`, `Metaswitch/MetaswitchSession.php` |
 | `tl1Transport` | string | `telnet`, or anything else for ssh | Optional, default `ssh` | tl1 | **Pro only** | Anything that is not literally `telnet` falls back to SSH. `TL1/Connect.php:71`, `Transport/Tl1TransportFactory.php:15-20` |
 | `tl1Vendor` | string | `ciena`, `infinera`, `cisco-ons` | Optional, default `ciena` | tl1 | **Pro only** | Selects the TL1 dialect: the neighbour-discovery verb, the record format it returns, the node's prompt, and whether a routed reply's header SID can be compared to the addressed TID. An unrecognised value fails the collection with a readable message rather than falling back to Ciena, because a typo collecting as the wrong vendor would parse nothing, report no elements, and flag every element behind that gateway as missing on the next run. See [TL1.md](TL1.md). `TL1/Connect.php`, `TL1/Vendor/Tl1VendorRegistry.php` |
 | `tl1Gateway` | boolean or string | `true`, `on`, `1`, `yes` | Optional, default `false` | tl1 | **Pro only** | The one key that accepts both a YAML boolean and the string forms, case-insensitively. Enables neighbour discovery. `TL1/Connect.php:93-95` |
@@ -325,6 +339,67 @@ mistakes it can see.
 
 ---
 
+## `craft`
+
+The Metaswitch Craft menu. Pro only, from V8.5.1, `metaswitch` templates only. The whole section
+is optional, and so is every key in it. See [METASWITCH.md](METASWITCH.md).
+
+rConfig never rejects a value in this section or in `cli`. Anything unusable (a non-number, an
+empty string, a regex that does not compile) falls back to the default without an error, and
+numbers outside their range are clamped. The validator rejects the mistakes it can see.
+
+Regex values are PCRE with no delimiters. The repo writes them in double quotes, so every
+backslash is doubled: `"^-{10,}\\s*$"` reaches rConfig as `^-{10,}\s*$`. The validator checks
+them with Python's `re` after turning `(?<name>` into `(?P<name>`, so a PCRE-only construct
+other than a named group is reported as not compiling.
+
+| Key | Type | Values | Mandatory / Default | Protocols | Edition | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| `headerPattern` | string | PCRE with groups `path` and `digits` | Optional, default `^\[(?<path>Main(?:->[^\]]*)?)\]\s*\[=(?<digits>[\d ]*)\]` | metaswitch | **Pro only**, V8.5.1+ | The menu header line, such as `[Main->Admin] [=2]`. `path` is split on `->`, `digits` on spaces. A menu screen must have exactly one header line. `Metaswitch/CraftScreenParser.php` |
+| `optionPattern` | string | PCRE with group `num` | Optional, default `^\s*(?<num>\d+)\s+\*?(?<label>.+?)(?:\s+[<>]\s.*\|\s{2,}.*)?$` | metaswitch | **Pro only**, V8.5.1+ | Decides whether a line is an option and reads its number. rConfig reads the label, the `>` submenu and `<` back markers and the description itself. `Metaswitch/CraftScreenParser.php` |
+| `menuPrompt` | string | prompt text | Optional, default `:` | metaswitch | **Pro only**, V8.5.1+ | The last line of a menu or confirm screen, compared trimmed and exactly. `Metaswitch/CraftScreenParser.php`, `Metaswitch/MetaswitchSession.php` |
+| `backKey` | string | option number | Optional, default `0` | metaswitch | **Pro only**, V8.5.1+ | Sent to go back one menu, and once at Main to log off. Only sent when the option with that number is marked as a back option. `Metaswitch/CraftNavigator.php` |
+| `confirmLabel` | string | label | Optional, default `OK` | metaswitch | **Pro only**, V8.5.1+ | The only option rConfig ever chooses on a confirm screen, by its number. Exactly one option must carry it. `Metaswitch/CraftNavigator.php` |
+| `pressEnterText` | string | text | Optional, default `Press ENTER to get list of commands:` | metaswitch | **Pro only**, V8.5.1+ | The last line of a result screen, compared trimmed and exactly. The only screen where rConfig sends a bare Enter. `Metaswitch/CraftScreenParser.php` |
+| `confirmText` | string | text | Optional, default `Please verify that this command is correct` | metaswitch | **Pro only**, V8.5.1+ | The line that marks a confirm screen, compared trimmed and exactly. `Metaswitch/CraftScreenParser.php` |
+| `separatorPattern` | string | PCRE | Optional, default `^-{10,}\s*$` | metaswitch | **Pro only**, V8.5.1+ | The dashed line between screens. A menu or confirm screen is read from the last one; a result body from the first one. `Metaswitch/CraftScreenParser.php` |
+| `allowedActionPattern` | string | PCRE, ignoring case | Optional, default `^(List\|Query\|Show\|Status\|Display\|View)\b` | metaswitch | **Pro only**, V8.5.1+ | The last label of a `metaswitch:menu:` command must match, checked before the session opens and again on the device's own label. Widening it is your responsibility. `Metaswitch/MetaswitchPreflight.php`, `Metaswitch/CraftNavigator.php` |
+| `blockedLabels` | list of strings | labels | Optional, default empty | metaswitch | **Pro only**, V8.5.1+ | Labels never chosen at any point in a path. Added to the built-in list (`Reboot`, `Power-off`, `Protection Switch`, `Restart Component`, `Start/stop`, `Software`, `Commissioning`, `Partnering`, `Hardware Upgrade`), which always applies and cannot be removed. `Metaswitch/MetaswitchParams.php` |
+| `stripLinePatterns` | list of strings | PCRE each | Optional, default empty | metaswitch | **Pro only**, V8.5.1+ | Output lines that match any pattern are dropped before saving, from menu results and CLI output, so a config does not change on every run. A pattern that does not compile is dropped. `Metaswitch/MetaswitchOutputCleaner.php` |
+| `linebreak` | string | `r`, `n` | Optional, default `r` | metaswitch | **Pro only**, V8.5.1+ | Line ending written after every option number and CLI line. Unrelated to `config.linebreak`. `Metaswitch/MetaswitchParams.php` |
+| `timeout` | int | clamped to 5 to 300 | Optional, default `30` | metaswitch | **Pro only**, V8.5.1+ | Idle timeout for one screen read: no data for this long ends the read, and the session closes. `Metaswitch/MetaswitchSession.php` |
+| `maxCommandTime` | int | clamped to 30 to 3600 | Optional, default `600` | metaswitch | **Pro only**, V8.5.1+ | Hard limit on one screen read, even while data keeps arriving. Never lower than `timeout`; a smaller value is raised to it. `Metaswitch/MetaswitchParams.php` |
+| `maxRunTime` | int | clamped to 60 to 7200 | Optional, default `1200` | metaswitch | **Pro only**, V8.5.1+ | Hard limit on the whole session, every command included. `Metaswitch/MetaswitchRunDeadline.php` |
+| `settleMs` | int | clamped to 50 to 5000 | Optional, default `300` | metaswitch | **Pro only**, V8.5.1+ | Quiet time after a screen looks complete, in case more arrives. Rounded up to whole seconds, so every screen read takes at least one second. `Metaswitch/MetaswitchSession.php` |
+| `resultLinePattern` | string | PCRE with group `text` | Optional, default `^Result:\s*(?<text>.*)$` | metaswitch | **Pro only**, V8.5.1+ | Finds the result line in a result screen. The line stays in the saved output. `Metaswitch/CraftNavigator.php` |
+| `resultSuccessPattern` | string | PCRE, ignoring case | Optional, default `success` | metaswitch | **Pro only**, V8.5.1+ | Matched against the result line's `text`. No match fails that command, with the result line as the reason. `Metaswitch/CraftNavigator.php` |
+
+---
+
+## `cli`
+
+The Metaswitch Perimeta tree CLI. Pro only, from V8.5.1, `metaswitch` templates only. Optional as
+a whole: without the section, `metaswitch:cli:` commands are refused before the session opens.
+Every key in it is optional. The `craft` rules on unusable values and regex quoting apply here
+too. See [METASWITCH.md](METASWITCH.md).
+
+| Key | Type | Values | Mandatory / Default | Protocols | Edition | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| `enabled` | string | `on`, `off` | Optional. `off` without the section, `on` when the section exists without this key | metaswitch | **Pro only**, V8.5.1+ | Read tolerantly (`on`, `yes`, `true`, `1`), but write `on` or `off`. `Metaswitch/MetaswitchParams.php` |
+| `entryLabel` | string | label | Optional, default `CLI` | metaswitch | **Pro only**, V8.5.1+ | The Main menu action that opens the CLI. The only action chosen outside `craft.allowedActionPattern`, and only for this. `Metaswitch/CliWalker.php` |
+| `promptPattern` | string | PCRE with groups `host` and `node` | Optional, default `(?<host>[A-Za-z0-9][A-Za-z0-9._-]*)(?:\((?<node>[^)]*)\))?#` | metaswitch | **Pro only**, V8.5.1+ | Matched against the whole last line. A change of `host` during the run closes the session. `Metaswitch/CraftScreenParser.php`, `Metaswitch/CliWalker.php` |
+| `pagingCmd` | string | command | Optional, default `paging-options disable` | metaswitch | **Pro only**, V8.5.1+ | Sent once after entering the CLI. Any output from it closes the session. Write a command: an empty string is sent as a bare line ending. `Metaswitch/CliWalker.php` |
+| `configModeCmd` | string | command | Optional, default `configuration` | metaswitch | **Pro only**, V8.5.1+ | Sent before the nodes of a path command. `Metaswitch/CliWalker.php` |
+| `locationCmd` | string | command | Optional, default `show config location` | metaswitch | **Pro only**, V8.5.1+ | Its output must list the typed path, one node per line, before the command is sent. `Metaswitch/CliWalker.php` |
+| `topCmd` | string | command | Optional, default `end` | metaswitch | **Pro only**, V8.5.1+ | Sent after every path command, and to recover from a failed one. `Metaswitch/CliWalker.php` |
+| `exitCmd` | string | command | Optional, default `exit` | metaswitch | **Pro only**, V8.5.1+ | Leaves the CLI. The next screen must be a Craft menu. `Metaswitch/CliWalker.php` |
+| `allowedCommandPattern` | string | PCRE, ignoring case | Optional, default `^show\s` | metaswitch | **Pro only**, V8.5.1+ | Every `metaswitch:cli:` command must match. The CLI runs in configuration mode, so widening it is your responsibility. `Metaswitch/MetaswitchPreflight.php`, `Metaswitch/CliWalker.php` |
+| `nodePattern` | string | PCRE | Optional, default `^[A-Za-z0-9][A-Za-z0-9 ._-]*$` | metaswitch | **Pro only**, V8.5.1+ | Every path node must match. A node whose first word is `no` is refused whatever this says. `Metaswitch/MetaswitchPreflight.php` |
+| `errorPattern` | string | PCRE, or empty | Optional, default empty | metaswitch | **Pro only**, V8.5.1+ | An output line that matches fails the command. Empty means not set: a rejected `show` command is then saved as its output. `Metaswitch/CliWalker.php` |
+| `allowTopLevelShowConfig` | string | `on`, `off` | Optional, default `off` | metaswitch | **Pro only**, V8.5.1+ | Allows `show config` with no node path. Off because a full config dump can load the device. `Metaswitch/MetaswitchPreflight.php` |
+
+---
+
 ## What each protocol actually reads
 
 | Protocol | Sections read | Edition |
@@ -332,6 +407,7 @@ mistakes it can see.
 | `ssh` | `main`, `connect`, `auth`, `vt100`, `config`, `options`, plus `snippet_errors` on snippet sends (Pro V8.4.1+) | Core and Pro |
 | `telnet` | `main`, `connect`, `auth`, `vt100`, `config`, `options` (the last two only in part) | Core and Pro |
 | `tl1` | `main` and `connect`, plus `saos` after a successful backup (Pro V8.5.1+). No `auth`, `config`, `options` or `vt100` key is read | Pro only |
+| `metaswitch` | `connect` (`protocol`, `port`, `timeout`, `sshAuth`), `craft` and `cli` (V8.5.1+). No `auth`, `config`, `options` or `vt100` key is read; credentials come from the device | Pro only |
 | `script` | `connect` and `failure_criteria` only. No connection object is built | Pro only |
 | `ftp` | `connect.protocol` only. Handled in the download path, never dispatched | Pro only |
 
@@ -479,11 +555,13 @@ This legend was compiled from a full read of the rConfig connection stack in bot
 | Updated | 2026-10-26: the `snippet_errors` section, checked against rConfig Pro V8.4.1 (RCO-1534) |
 | Updated | 2026-11-15: switch value handling, protocol case and the `idleTimeout` spelling, checked against rConfig Pro V8.4.2 (RCO-1293, in V8.3.2) and Core 8.2.20 (`TemplateNormaliser`, in 8.2.16) |
 | Updated | 2026-12-09: the `saos` section, checked against rConfig Pro V8.5.1 (RCO-2432) |
+| Updated | 2026-12-10: the `craft` and `cli` sections and the `metaswitch` protocol, checked against rConfig Pro V8.5.1 (RCO-2439) |
 
-Coverage: 73 keys across 9 top-level sections. Core reads 36 of them, set out row by row in
-[EDITIONS.md](EDITIONS.md). The 37 that are Pro only are the four TL1 keys plus `tl1Vendor`, the
+Coverage: 103 keys across 11 top-level sections. Core reads 36 of them, set out row by row in
+[EDITIONS.md](EDITIONS.md). The 67 that are Pro only are the four TL1 keys plus `tl1Vendor`, the
 three fallback keys, `idletimeout` and `idleTimeout`, `sshAuth`, `syncToPromptOnLogin`, `promptSyncTimeout`, the
-three `failure_criteria` keys, the two `snippet_errors` keys, and the 19 `saos` keys.
+three `failure_criteria` keys, the two `snippet_errors` keys, the 19 `saos` keys, the 18 `craft`
+keys and the 12 `cli` keys.
 
 Line references point at the two codebases above. They are accurate as of those commits and will
 drift as the code changes. Re-verify against the evidence file before relying on a specific line.

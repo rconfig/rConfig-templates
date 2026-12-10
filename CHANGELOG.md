@@ -10,6 +10,13 @@ A major version here means paths changed. Every rename and deletion is mapped in
 
 ## [Unreleased]
 
+No paths changed. Nothing to re-point.
+
+### Added
+- `metaswitch/metaswitch-perimeta-craft-ssh.yml`: Metaswitch Perimeta SBC, Craft menu and tree CLI. Pro V8.5.1+.
+- `metaswitch/metaswitch-craft-ssh.yml`: Metaswitch CFS and MVS, Craft menu only. Pro V8.5.1+.
+- The `metaswitch` protocol and the `craft` (18 keys) and `cli` (12 keys) sections, documented and validated (RCO-2439).
+
 ## [2.3.0] - 2026-12-09
 
 No paths changed. Nothing to re-point.

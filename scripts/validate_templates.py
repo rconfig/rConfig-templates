@@ -51,7 +51,7 @@ LEGEND = "docs/TEMPLATES.md"
 NEW_KEY_PROCESS = "see 'Requesting a new key' in " + LEGEND
 
 # ---------------------------------------------------------------------------
-# The legend: 73 keys across 9 sections, from docs/TEMPLATES.md
+# The legend: 103 keys across 11 sections, from docs/TEMPLATES.md
 # ---------------------------------------------------------------------------
 
 ALLOWED = {
@@ -86,6 +86,19 @@ ALLOWED = {
         "maxRunTime", "maxConnections", "linebreak", "loginPrompt", "passwordPrompt",
         "rneHopCmd", "discoveryCmd", "contextCmd", "contextExitCmd", "pagingCmd",
         "resetPagingCmd", "errorPattern", "ignoreLinePattern",
+    },
+    # Metaswitch Craft menu, Pro V8.5.1+ (RCO-2439).
+    "craft": {
+        "headerPattern", "optionPattern", "menuPrompt", "backKey", "confirmLabel",
+        "pressEnterText", "confirmText", "separatorPattern", "allowedActionPattern",
+        "blockedLabels", "stripLinePatterns", "linebreak", "timeout", "maxCommandTime",
+        "maxRunTime", "settleMs", "resultLinePattern", "resultSuccessPattern",
+    },
+    # Metaswitch Perimeta tree CLI, Pro V8.5.1+ (RCO-2439).
+    "cli": {
+        "enabled", "entryLabel", "promptPattern", "pagingCmd", "configModeCmd",
+        "locationCmd", "topCmd", "exitCmd", "allowedCommandPattern", "nodePattern",
+        "errorPattern", "allowTopLevelShowConfig",
     },
 }
 
@@ -122,13 +135,15 @@ MANDATORY = {
     # templates already in the field.
     "xftp": ["connect.protocol"],
     "ftp": ["connect.protocol"],
+    # Every craft and cli key has a default. main is read without a guard on GitHub import.
+    "metaswitch": ["main.name", "main.desc", "connect.protocol"],
 }
 KNOWN_PROTOCOLS = set(MANDATORY)
 
 # Keys whose value must be the string "on" or "off", never a YAML boolean.
 ONOFF_KEYS = [
     ("auth", "enable"), ("config", "paging"), ("auth", "hpAnyKeyStatus"), ("connect", "kexOverride"),
-    ("saos", "enabled"),
+    ("saos", "enabled"), ("cli", "enabled"), ("cli", "allowTopLevelShowConfig"),
 ]
 
 # Optional keys restricted to a fixed set of string values, as (section, key): allowed values.
@@ -136,7 +151,46 @@ ENUM_KEYS = {
     ("config", "commandLinebreak"): ("r", "n", "rn"),
     ("saos", "sshAuth"): ("auto", "password", "none"),
     ("saos", "linebreak"): ("r", "n"),
+    ("craft", "linebreak"): ("r", "n"),
 }
+
+# Enum keys whose allowed values depend on connect.protocol, as (protocol, section, key): values.
+# connect.sshAuth means something different for tl1, so it is only checked for metaswitch.
+PROTOCOL_ENUM_KEYS = {
+    ("metaswitch", "connect", "sshAuth"): ("password", "auto"),
+}
+
+# Optional keys holding a regex that must compile. rConfig falls back to its default when a
+# pattern does not compile or is empty, so the value written is silently never used.
+# Values are PCRE; Python's re is used to check them, see pcre_to_python().
+REGEX_KEYS = [
+    ("craft", "headerPattern"), ("craft", "optionPattern"), ("craft", "separatorPattern"),
+    ("craft", "allowedActionPattern"), ("craft", "resultLinePattern"),
+    ("craft", "resultSuccessPattern"),
+    ("cli", "promptPattern"), ("cli", "allowedCommandPattern"), ("cli", "nodePattern"),
+]
+# Regex keys where an empty string means "not set" and is allowed.
+OPTIONAL_REGEX_KEYS = [("cli", "errorPattern")]
+# List keys whose every item is a regex that must compile. rConfig drops any that do not.
+REGEX_LIST_KEYS = [("craft", "stripLinePatterns")]
+
+# Optional integer keys and the range rConfig clamps them to. A value outside the range is
+# silently replaced, so the value written is never used.
+INT_RANGE_KEYS = {
+    ("craft", "timeout"): (5, 300),
+    ("craft", "maxCommandTime"): (30, 3600),
+    ("craft", "maxRunTime"): (60, 7200),
+    ("craft", "settleMs"): (50, 5000),
+}
+
+# Optional keys whose value must be a non-empty string. rConfig falls back to its default
+# when one is empty; an empty cli.pagingCmd would be sent as a bare line ending.
+NONEMPTY_STRING_KEYS = [
+    ("craft", "menuPrompt"), ("craft", "backKey"), ("craft", "confirmLabel"),
+    ("craft", "pressEnterText"), ("craft", "confirmText"),
+    ("cli", "entryLabel"), ("cli", "pagingCmd"), ("cli", "configModeCmd"),
+    ("cli", "locationCmd"), ("cli", "topCmd"), ("cli", "exitCmd"),
+]
 
 # Optional keys whose value must contain every listed placeholder. rConfig falls back to its
 # default command when one is missing, so the value written is silently never sent.
@@ -147,7 +201,10 @@ PLACEHOLDER_KEYS = {
 
 # Optional keys whose value must be a list of non-empty strings. rConfig drops anything else
 # without an error, so a pattern written as a bare string or a number is silently never checked.
-STRING_LIST_KEYS = [("snippet_errors", "error_patterns"), ("snippet_errors", "warning_patterns")]
+STRING_LIST_KEYS = [
+    ("snippet_errors", "error_patterns"), ("snippet_errors", "warning_patterns"),
+    ("craft", "blockedLabels"), ("craft", "stripLinePatterns"),
+]
 
 # Header
 HEADER_TITLE = "# rConfig connection template"
@@ -337,6 +394,70 @@ def check_values(rel, doc, rep):
         v = doc[section][key]
         if not isinstance(v, list) or not all(isinstance(item, str) and item.strip() for item in v):
             rep.error(rel, f"'{section}.{key}' must be a list of non-empty quoted strings")
+
+    protocol = str((doc.get("connect") or {}).get("protocol") or "").lower()
+    for (proto, section, key), allowed in PROTOCOL_ENUM_KEYS.items():
+        if proto != protocol or key not in (doc.get(section) or {}):
+            continue
+        v = doc[section][key]
+        if v not in allowed:
+            rep.error(rel, f"'{section}.{key}' is {v!r}, expected one of {', '.join(allowed)} for protocol '{proto}'")
+
+    for section, key in REGEX_KEYS + OPTIONAL_REGEX_KEYS:
+        if key not in (doc.get(section) or {}):
+            continue
+        v = doc[section][key]
+        if v == "" and (section, key) in OPTIONAL_REGEX_KEYS:
+            continue
+        problem = regex_problem(v)
+        if problem:
+            rep.error(rel, f"'{section}.{key}' {problem}, rConfig falls back to its default")
+
+    for section, key in REGEX_LIST_KEYS:
+        v = (doc.get(section) or {}).get(key)
+        if not isinstance(v, list):
+            continue
+        for i, item in enumerate(v):
+            problem = regex_problem(item) if isinstance(item, str) and item.strip() else None
+            if problem:
+                rep.error(rel, f"'{section}.{key}' item {i + 1} {problem}, rConfig drops it")
+
+    for (section, key), (low, high) in INT_RANGE_KEYS.items():
+        if key not in (doc.get(section) or {}):
+            continue
+        v = doc[section][key]
+        if isinstance(v, bool) or not isinstance(v, int):
+            rep.error(rel, f"'{section}.{key}' is {v!r}, expected a whole number from {low} to {high}")
+        elif not low <= v <= high:
+            rep.error(rel, f"'{section}.{key}' is {v}, rConfig clamps it to {low}-{high}")
+
+    for section, key in NONEMPTY_STRING_KEYS:
+        if key not in (doc.get(section) or {}):
+            continue
+        v = doc[section][key]
+        if not isinstance(v, str) or not v.strip():
+            rep.error(rel, f"'{section}.{key}' must be a non-empty quoted string, rConfig falls back to its default")
+
+
+def pcre_to_python(pattern):
+    """Rewrite PCRE named groups (?<name>...) as Python's (?P<name>...).
+
+    rConfig compiles these patterns with PHP's PCRE. Python's re is close enough to catch
+    typos and unbalanced brackets, but not identical: a PCRE-only construct other than a
+    named group is reported as not compiling.
+    """
+    return re.sub(r"\(\?<(?![=!])", "(?P<", pattern)
+
+
+def regex_problem(value):
+    """Return why value is not a usable regex, or None when it compiles."""
+    if not isinstance(value, str) or value == "":
+        return "must be a non-empty quoted regex"
+    try:
+        re.compile(pcre_to_python(value))
+    except re.error as e:
+        return f"does not compile ({e})"
+    return None
 
 
 def check_filename(rel, rep):

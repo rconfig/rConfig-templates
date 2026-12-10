@@ -128,6 +128,30 @@ point for TL1, everything below `connect` is dead weight.
 
 ---
 
+## Metaswitch
+
+Pro only, from V8.5.1. Entry point `MetaswitchConnectionManager::connectionAndOutput()`. One SSH
+session per device per run. See [METASWITCH.md](METASWITCH.md).
+
+| Step | What happens | Keys driving it | Evidence |
+| --- | --- | --- | --- |
+| 1 | Read the template. Every unusable value falls back to its default | `connect.*`, `craft.*`, `cli.*` | `Metaswitch/MetaswitchParams.php` |
+| 2 | Pre-flight: check every command before any session opens. Refused commands fail with a reason; if none pass, no session opens | `craft.blockedLabels`, `craft.allowedActionPattern`, `cli` presence and `cli.enabled`, `cli.allowedCommandPattern`, `cli.nodePattern`, `cli.allowTopLevelShowConfig` | `Metaswitch/MetaswitchPreflight.php` |
+| 3 | Check the device address against the dial guard | none | `Metaswitch/MetaswitchConnectionManager.php` |
+| 4 | Open SSH and log in with the device credentials. The run deadline starts | `connect.port` (the device override wins), `connect.timeout`, `connect.sshAuth`, `craft.maxRunTime` | `Metaswitch/MetaswitchSession.php` |
+| 5 | Read the first screen. It must be the Main menu, or the run stops as a connection failure | `craft.headerPattern`, `craft.optionPattern`, `craft.menuPrompt`, `craft.separatorPattern`, `craft.timeout`, `craft.maxCommandTime`, `craft.settleMs` | `Metaswitch/CraftNavigator.php`, `Metaswitch/CraftScreenParser.php` |
+| 6 | Each `metaswitch:menu:` command in order: walk the labels, choose the action, confirm, read the result, press Enter, walk back to Main | `craft.allowedActionPattern`, `craft.blockedLabels`, `craft.confirmText`, `craft.confirmLabel`, `craft.pressEnterText`, `craft.resultLinePattern`, `craft.resultSuccessPattern`, `craft.stripLinePatterns`, `craft.backKey`, `craft.linebreak` | `Metaswitch/CraftNavigator.php`, `Metaswitch/MetaswitchOutputCleaner.php` |
+| 7 | If any `metaswitch:cli:` command passed: choose the CLI entry at Main, confirm, turn paging off | `cli.entryLabel`, `craft.confirmLabel`, `cli.promptPattern`, `cli.pagingCmd` | `Metaswitch/CliWalker.php` |
+| 8 | Each `metaswitch:cli:` command in order. With a path: configuration mode, each node, the location check, the command, back to the top | `cli.configModeCmd`, `cli.nodePattern`, `cli.locationCmd`, `cli.allowedCommandPattern`, `cli.errorPattern`, `cli.topCmd`, `craft.stripLinePatterns` | `Metaswitch/CliWalker.php` |
+| 9 | Leave the CLI and return to Main | `cli.exitCmd`, `craft.backKey` | `Metaswitch/CliWalker.php` |
+| 10 | Log off with the back key at Main, then disconnect. After an unknown screen or a timeout, only disconnect | `craft.backKey` | `Metaswitch/CraftNavigator.php` |
+| 11 | Save each collected command as its own config; record the others as failed | none | `DeviceConfigDownload.php` |
+
+Metaswitch reads **no** key from `auth`, `config`, `options` or `vt100`, and never uses the
+fallback path.
+
+---
+
 ## Script
 
 Pro only. Entry point `ScriptConnectionManager::ScriptConnectionAndOutput()`,
@@ -331,7 +355,8 @@ Sequences reconstructed from a full read of the rConfig connection stack in both
 | rConfig Pro analysed | V8.3.2, commit `832e530` |
 | rConfig Core analysed | branch `develop`, commit `cdcb518`, app version 8.2.15 |
 | Updated | 2026-11-15: switch value and protocol case rows in Debugging by stage, checked against rConfig Pro V8.4.2 and Core 8.2.20 |
+| Updated | 2026-12-10: the Metaswitch sequence, checked against rConfig Pro V8.5.1 (RCO-2439) |
 
-Core runs the SSH and telnet sequences only. TL1, script, the FTP short circuit and the fallback
-path are Pro. Line references are accurate as of those commits and will drift as the code
+Core runs the SSH and telnet sequences only. TL1, Metaswitch, script, the FTP short circuit and
+the fallback path are Pro. Line references are accurate as of those commits and will drift as the code
 changes.

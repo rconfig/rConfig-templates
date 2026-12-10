@@ -201,5 +201,135 @@ class SaosTest(unittest.TestCase):
         self.assertIn("unknown key 'saos.maxTime'", rep.errors[0])
 
 
+class MetaswitchTest(unittest.TestCase):
+    """craft and cli are read by rConfig Pro V8.5.1+ for protocol metaswitch. rConfig falls back
+    to the default for any unusable value without an error, so the validator rejects them. See
+    RCO-2439."""
+
+    def metaswitch_doc(self, craft=None, cli=None, connect=None):
+        doc = {
+            "main": {"name": "Test", "desc": "Test"},
+            "connect": {"protocol": "metaswitch", **(connect or {})},
+        }
+        if craft is not None:
+            doc["craft"] = craft
+        if cli is not None:
+            doc["cli"] = cli
+        return doc
+
+    def load(self, name):
+        with open(os.path.join(vt.REPO, "metaswitch", name)) as f:
+            return yaml.load(f, Loader=vt.RConfigLoader)
+
+    def test_shipped_templates_are_clean_and_carry_every_key(self):
+        perimeta = self.load("metaswitch-perimeta-craft-ssh.yml")
+        craft_only = self.load("metaswitch-craft-ssh.yml")
+
+        self.assertEqual(check(perimeta).errors, [])
+        self.assertEqual(check(craft_only).errors, [])
+        self.assertEqual(set(perimeta["craft"]), vt.ALLOWED["craft"])
+        self.assertEqual(set(perimeta["cli"]), vt.ALLOWED["cli"])
+        self.assertEqual(set(craft_only["craft"]), vt.ALLOWED["craft"])
+        self.assertNotIn("cli", craft_only)
+
+    def test_shipped_regexes_keep_their_backslashes(self):
+        craft = self.load("metaswitch-craft-ssh.yml")["craft"]
+
+        self.assertEqual(craft["separatorPattern"], r"^-{10,}\s*$")
+        self.assertEqual(craft["allowedActionPattern"], r"^(List|Query|Show|Status|Display|View)\b")
+
+    def test_only_main_and_protocol_are_mandatory(self):
+        rep = check(self.metaswitch_doc())
+
+        self.assertEqual(rep.errors, [])
+
+    def test_unknown_key_in_craft_is_rejected(self):
+        rep = check(self.metaswitch_doc(craft={"menuPrompt": ":", "maxTime": 60}))
+
+        self.assertEqual(len(rep.errors), 1, rep.errors)
+        self.assertIn("unknown key 'craft.maxTime'", rep.errors[0])
+
+    def test_unknown_key_in_cli_is_rejected(self):
+        rep = check(self.metaswitch_doc(cli={"enabled": "on", "commitCmd": "commit"}))
+
+        self.assertEqual(len(rep.errors), 1, rep.errors)
+        self.assertIn("unknown key 'cli.commitCmd'", rep.errors[0])
+
+    def test_blocked_labels_must_be_a_list(self):
+        rep = check(self.metaswitch_doc(craft={"blockedLabels": "Reboot"}))
+
+        self.assertEqual(len(rep.errors), 1, rep.errors)
+        self.assertIn("'craft.blockedLabels' must be a list", rep.errors[0])
+
+    def test_regex_that_does_not_compile_is_rejected(self):
+        for section, key in (("craft", "headerPattern"), ("cli", "nodePattern"), ("cli", "errorPattern")):
+            with self.subTest(key=key):
+                rep = check(self.metaswitch_doc(**{section: {key: "^[unclosed"}}))
+
+                self.assertEqual(len(rep.errors), 1, rep.errors)
+                self.assertIn(f"'{section}.{key}' does not compile", rep.errors[0])
+
+    def test_strip_line_pattern_items_must_compile(self):
+        rep = check(self.metaswitch_doc(craft={"stripLinePatterns": ["^ok$", "(bad"]}))
+
+        self.assertEqual(len(rep.errors), 1, rep.errors)
+        self.assertIn("'craft.stripLinePatterns' item 2 does not compile", rep.errors[0])
+
+    def test_pcre_named_groups_are_accepted(self):
+        rep = check(self.metaswitch_doc(cli={"promptPattern": r"(?<host>\w+)(?:\((?<node>[^)]*)\))?#"}))
+
+        self.assertEqual(rep.errors, [])
+
+    def test_empty_error_pattern_is_allowed_but_empty_required_pattern_is_not(self):
+        self.assertEqual(check(self.metaswitch_doc(cli={"errorPattern": ""})).errors, [])
+
+        rep = check(self.metaswitch_doc(cli={"nodePattern": ""}))
+
+        self.assertEqual(len(rep.errors), 1, rep.errors)
+        self.assertIn("'cli.nodePattern' must be a non-empty quoted regex", rep.errors[0])
+
+    def test_numbers_must_be_whole_and_in_range(self):
+        for key, value, expected in (
+            ("timeout", "30", "expected a whole number"),
+            ("settleMs", True, "expected a whole number"),
+            ("maxRunTime", 30, "clamps it to 60-7200"),
+        ):
+            with self.subTest(key=key):
+                rep = check(self.metaswitch_doc(craft={key: value}))
+
+                self.assertEqual(len(rep.errors), 1, rep.errors)
+                self.assertIn(f"'craft.{key}'", rep.errors[0])
+                self.assertIn(expected, rep.errors[0])
+
+    def test_text_keys_must_be_non_empty_strings(self):
+        for section, key, value in (("craft", "backKey", 0), ("cli", "pagingCmd", "")):
+            with self.subTest(key=key):
+                rep = check(self.metaswitch_doc(**{section: {key: value}}))
+
+                self.assertEqual(len(rep.errors), 1, rep.errors)
+                self.assertIn(f"'{section}.{key}' must be a non-empty quoted string", rep.errors[0])
+
+    def test_on_off_and_linebreak_are_restricted(self):
+        for section, key, value in (
+            ("cli", "enabled", True),
+            ("cli", "allowTopLevelShowConfig", "yes"),
+            ("craft", "linebreak", "rn"),
+        ):
+            with self.subTest(key=key):
+                rep = check(self.metaswitch_doc(**{section: {key: value}}))
+
+                self.assertEqual(len(rep.errors), 1, rep.errors)
+                self.assertIn(f"'{section}.{key}'", rep.errors[0])
+
+    def test_ssh_auth_is_password_or_auto_for_metaswitch_only(self):
+        rep = check(self.metaswitch_doc(connect={"sshAuth": "none"}))
+
+        self.assertEqual(len(rep.errors), 1, rep.errors)
+        self.assertIn("'connect.sshAuth' is 'none'", rep.errors[0])
+
+        tl1 = {"main": {"name": "T", "desc": "T"}, "connect": {"protocol": "tl1", "port": 22, "timeout": 15, "sshAuth": "none"}}
+        self.assertEqual(check(tl1).errors, [])
+
+
 if __name__ == "__main__":
     unittest.main()

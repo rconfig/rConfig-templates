@@ -18,8 +18,9 @@ The simple version, which covers most people:
 
 The directory rule has no exceptions. TL1 templates are Pro only, and they live with their
 vendor like everything else: `ciena/`, `infinera/`, `cisco/`. That makes `cisco/` a mixed-edition
-directory, which is fine and deliberate. **Edition follows the capability a template uses, never
-the directory it sits in.**
+directory, which is fine and deliberate. Metaswitch templates are Pro only too, from V8.5.1, and
+live in `metaswitch/`. **Edition follows the capability a template uses, never the directory it
+sits in.**
 
 ## Capability matrix
 
@@ -29,6 +30,7 @@ the directory it sits in.**
 | `protocol: telnet` | Yes | Yes | |
 | `protocol: script` (Script Integration Engine) | No | Yes | Templates and example scripts live in `pro-features/sie/` |
 | `protocol: tl1` | No | Yes | Templates live with their vendor (`ciena/`, `infinera/`, `cisco/`), so `cisco/` holds both Core and Pro templates. See [TL1.md](TL1.md) |
+| `protocol: metaswitch` (`craft`, `cli`) | No | From V8.5.1 | Read-only collection from Metaswitch Perimeta, CFS and MVS over the Craft menu, and the Perimeta tree CLI. Earlier Pro versions do not support it. See [METASWITCH.md](METASWITCH.md) |
 | Inbound-only devices (`xftp` / `ftp`) | No | Yes | The device pushes its configuration in rather than rConfig connecting out. `xftp` is the canonical value from V8.3.2 onwards; `ftp` is the value on earlier releases and stays accepted. See [pro-features/xftp/README.md](../pro-features/xftp/README.md) |
 | Protocol fallback (`fallbackProtocol`, `fallbackPort`, `probeTimeout`) | No | Yes | Resolves which protocol a device actually answers on, then caches it. No shipped template uses these keys yet |
 | Prompt sync on login (`syncToPromptOnLogin`, `promptSyncTimeout`) | No | Yes | The fix for output appearing under the wrong command |
@@ -38,9 +40,9 @@ the directory it sits in.**
 | Ciena 6500 SAOS packet cards (`saos`) | No | From V8.5.1, `tl1` only | Collects SAOS config from 6500 packet cards after a TL1 backup. Earlier Pro versions ignore the section and collect TL1 only. See [TL1.md](TL1.md#saos-packet-cards-ciena-6500) |
 | `auth.sshPrivKey` | **Not supported** | Yes | Code to read this key is present in Core, but private key authentication is supported on Pro only. This is a support position, not a code gate: it may appear to work in Core and is still not supported there. The template lives in `pro-features/ssh-private-key/` |
 
-## The 37 Pro-only keys
+## The 67 Pro-only keys
 
-Of the 73 keys in [TEMPLATES.md](TEMPLATES.md), 37 are read only by Pro.
+Of the 103 keys in [TEMPLATES.md](TEMPLATES.md), 67 are read only by Pro.
 
 | Section | Keys |
 | --- | --- |
@@ -51,6 +53,8 @@ Of the 73 keys in [TEMPLATES.md](TEMPLATES.md), 37 are read only by Pro.
 | `failure_criteria` | `exit_codes`, `error_patterns`, `success_patterns` |
 | `snippet_errors` | `error_patterns`, `warning_patterns` (from V8.4.1) |
 | `saos` | all 19 keys (from V8.5.1), see [TEMPLATES.md](TEMPLATES.md#saos-1) |
+| `craft` | all 18 keys (from V8.5.1), see [TEMPLATES.md](TEMPLATES.md#craft-1) |
+| `cli` | all 12 keys (from V8.5.1), see [TEMPLATES.md](TEMPLATES.md#cli-1) |
 
 **The other 36 keys are Core-capable.** Every key in `main`, `auth`, `vt100` and `options`, and
 every key in `config` apart from the two prompt-sync keys, is read by both editions.
@@ -82,6 +86,11 @@ the output, or by the absence of success patterns.
 transport selection, an optional gateway mode that discovers neighbouring nodes, and command
 correlation by tag rather than by prompt matching. On a Ciena 6500, the `saos` section adds the
 packet cards' SAOS config to the same backup (from V8.5.1).
+
+**Metaswitch Craft menu.** From V8.5.1. Collects from Metaswitch Perimeta, CFS and MVS, which log
+in to a numbered menu rather than a CLI. rConfig finds each menu label on screen, runs only
+read-only actions, and on Perimeta also runs `show` commands in the tree CLI. See
+[METASWITCH.md](METASWITCH.md).
 
 **Inbound-only devices.** For hardware that pushes its configuration to rConfig rather than being
 connected to. rConfig never dials out; reachability comes from ping instead.

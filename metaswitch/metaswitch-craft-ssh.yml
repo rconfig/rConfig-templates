@@ -1,0 +1,51 @@
+# rConfig connection template
+## Edition: pro
+## Status: untested-starter
+## Tested-on: rConfig V8 Pro V8.5.1, against synthetic fixtures only
+## Docs: https://docs.rconfig.com/device-management/connection-templates/
+## Community: https://github.com/rconfig/rConfig-templates
+## Note: all free-text values must be wrapped in double quotes " "
+# Needs rConfig Pro V8.5.1 or later.
+# Commands must start with "metaswitch:menu:". Commands with no prefix are refused. CFS and MVS have no CLI,
+# so "metaswitch:cli:" commands are refused with this template.
+# rConfig only reads from these devices. See metaswitch/README.md.
+# Regex values are in double quotes, so every backslash in them is written twice.
+
+main:
+  name: "Metaswitch - Craft menu only"              # Template name for Metaswitch CFS and MVS
+  desc: "Metaswitch CFS and MVS, read-only collection over the Craft menu"  # Description for UI display
+
+connect:
+  protocol: metaswitch                              # Connection protocol: Craft menu over SSH, Pro V8.5.1+
+  port: 22                                          # SSH port (range: 1-65535). The device port override wins
+  timeout: 30                                       # SSH connect timeout in seconds, clamped to 5-300
+  sshAuth: password                                 # SSH auth: 'password', or 'auto' to try without a password first
+
+craft:
+  headerPattern: "^\\[(?<path>Main(?:->[^\\]]*)?)\\]\\s*\\[=(?<digits>[\\d ]*)\\]"  # Regex for the menu header: groups path and digits
+  optionPattern: "^\\s*(?<num>\\d+)\\s+\\*?(?<label>.+?)(?:\\s+[<>]\\s.*|\\s{2,}.*)?$"  # Regex for an option line: groups num and label
+  menuPrompt: ":"                                   # The prompt line that ends a menu or confirm screen
+  backKey: "0"                                      # Option number that goes back one menu
+  confirmLabel: "OK"                                # The only confirm option rConfig ever chooses
+  pressEnterText: "Press ENTER to get list of commands:"  # The line that ends a result screen
+  confirmText: "Please verify that this command is correct"  # The line that marks a confirm screen
+  separatorPattern: "^-{10,}\\s*$"                  # Regex for the dashed line between screens
+  allowedActionPattern: "^(List|Query|Show|Status|Display|View)\\b"  # Regex, ignoring case: the only actions ever run. Widen with care
+  blockedLabels:                                    # Never chosen at any point in a path. Added to the built-in list, which always applies
+    - "Reboot"
+    - "Power-off"
+    - "Protection Switch"
+    - "Restart Component"
+    - "Start/stop"
+    - "Software"
+    - "Commissioning"
+    - "Partnering"
+    - "Hardware Upgrade"
+  stripLinePatterns: []                             # Regexes for output lines dropped before saving. Empty until set
+  linebreak: "r"                                    # Line ending sent after each key: 'r' or 'n'
+  timeout: 30                                       # Seconds with no data before a screen read gives up, clamped to 5-300
+  maxCommandTime: 600                               # Seconds one screen may take, clamped to 30-3600, never below timeout
+  maxRunTime: 1200                                  # Seconds for the whole session, clamped to 60-7200
+  settleMs: 300                                     # Quiet time after a screen looks complete, clamped to 50-5000. Each read takes at least 1 second
+  resultLinePattern: "^Result:\\s*(?<text>.*)$"     # Regex for the result line: group text
+  resultSuccessPattern: "success"                   # Regex, ignoring case, for a result text that means success

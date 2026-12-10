@@ -25,7 +25,7 @@ Related reading:
 | `vendor` | yes | Matches the directory name |
 | `osfamily` | usually | The OS or CLI family, never a hardware model. Omit only when the vendor has a single uniform CLI |
 | `versionqualifier` | no | Only where the vendor has real version differences in connection behaviour. Example: `panos-9x` |
-| `protocol` | yes | `ssh` or `telnet`. `script` and `tl1` exist for Pro templates |
+| `protocol` | yes | `ssh` or `telnet`. `script` and `tl1` exist for Pro templates. `craft` names the Pro `metaswitch` protocol and is followed by the transport `ssh` |
 | `authmode` | usually | `enable` or `noenable`, with `nousername` as an additional variant where relevant |
 | `variant` | no | Agent or mode specifics such as `vector`, `noninteractive`, `banner`, `vdom` |
 
@@ -44,8 +44,12 @@ in `Tested-on` instead.
 **Variants may chain** when a template genuinely carries more than one, as in
 `mikrotik-routeros-ssh-noenable-noninteractive-vector.yml`.
 
-**`authmode` is omitted for protocols with no enable concept**, which means `tl1` and `script`.
-`ciena-6500-tl1-ssh.yml` is complete as it stands.
+**`authmode` is omitted for protocols with no enable concept**, which means `tl1`, `script` and
+`metaswitch`. `ciena-6500-tl1-ssh.yml` is complete as it stands.
+
+**`craft` is the filename token for the `metaswitch` protocol**, in the way `tl1` is for TL1, and
+the transport `ssh` follows it: `metaswitch-perimeta-craft-ssh.yml`. The menu-only template for
+CFS and MVS omits `osfamily`: `metaswitch-craft-ssh.yml`.
 
 ---
 
@@ -69,7 +73,7 @@ Seven lines, or eight when `Replaces` is present.
 
 | Field | Rule |
 | --- | --- |
-| `Edition` | Content-aware, not a choice. `pro` when the protocol is `script`, `tl1` or `xftp`, or when the template uses `sshPrivKey`, `syncToPromptOnLogin` or `promptSyncTimeout`. Everything else is `core` |
+| `Edition` | Content-aware, not a choice. `pro` when the protocol is `script`, `tl1`, `xftp` or `metaswitch`, or when the template uses `sshPrivKey`, `syncToPromptOnLogin` or `promptSyncTimeout`. Everything else is `core` |
 | `Status` | See the lifecycle below |
 | `Tested-on` | The rConfig versions and editions you actually saw it work on. Not aspirational |
 | `Replaces` | Only on templates renamed during the 2026 restructure, sourced from `MIGRATION.md`. A new template has no `Replaces` line |
@@ -114,6 +118,10 @@ Never lower a status without saying why, and never raise one without evidence.
 **Quote free text.** Every free-text value goes in double quotes. Prompts, commands and
 descriptions all count.
 
+**Double every backslash in a quoted regex.** Inside double quotes YAML treats a backslash as an
+escape, so `"\b"` becomes a backspace and `"\s"` does not parse. Write `"^-{10,}\\s*$"`, which
+reaches rConfig as `^-{10,}\s*$`.
+
 **Use `on` and `off`, never `true` and `false`.** This is the single most common way to break a
 template silently. rConfig parses YAML 1.2, where `on` and `off` stay strings but `true` and
 `false` become booleans. Core 8.2.16 and later normalise the common spellings, but Pro still
@@ -132,7 +140,7 @@ rather than the file.
 **No deprecated keys.** `pagerPrompt` and `pagerPromptCmd` are ignored by rConfig and must not
 appear. The validator treats them as errors.
 
-**Only keys in the legend.** [TEMPLATES.md](TEMPLATES.md) lists all 73 keys across 9 sections.
+**Only keys in the legend.** [TEMPLATES.md](TEMPLATES.md) lists all 103 keys across 11 sections.
 Anything else is an error, because a key rConfig does not read does nothing except mislead the
 next reader. If your device needs behaviour no existing key expresses, use the
 [new key request form](../.github/ISSUE_TEMPLATE/new-key-request.yml). That is a change to
