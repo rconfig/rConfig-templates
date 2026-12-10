@@ -10,6 +10,8 @@ A major version here means paths changed. Every rename and deletion is mapped in
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-10
+
 No paths changed. Nothing to re-point.
 
 ### Added
