@@ -1,0 +1,41 @@
+# rConfig connection template
+## Edition: core
+## Status: community-tested
+## Tested-on: rConfig V8
+## Docs: https://docs.rconfig.com/device-management/connection-templates/
+## Community: https://github.com/rconfig/rConfig-templates
+## Note: all free-text values must be wrapped in double quotes " "
+# Brocade NetIron (MLXe, CER, CES). After "enable" the device asks for "User Name:" and then "Password:",
+# as seen in an MLXe NetIron 5.9 CLI session.
+# rConfig answers "User Name:" with the device username and "Password:" with the device enable password.
+# skip-page-display only works in privileged mode, so enable must be on for paging to be turned off.
+# Set the device prompts in rConfig to the full CLI prompt, for example "SSH@Core1#" and "SSH@Core1>".
+# Through a Vector agent this needs rConfig Pro V8.5.1 or later and Vector agent 2.0.2 or later.
+
+main:
+  name: "Brocade NetIron - SSH - Enable"                                   # Unique name for Brocade device template
+  desc: "Brocade NetIron (MLXe, CER, CES) SSH connection with enable username and password"  # Description shown in the rConfig UI
+
+connect:
+  timeout: 30                                       # Connection timeout (in seconds)
+  protocol: ssh                                     # Connection protocol: 'ssh' or 'telnet'
+  port: 22                                          # Port number (range: 1-65535)
+
+auth:
+  username: "login as:"                             # CLI prompt for username
+  password: "Password:"                             # CLI prompt for password
+  enable: on                                        # Enable mode required? Set to 'on' or 'off'
+  enableCmd: "enable"                               # Enable command
+  enableUsername: on                                # Enable asks for a username before the password
+  enableUsernamePrmpt: "User Name:"                 # Prompt for the enable username
+  enablePassPrmpt: "Password:"                      # Prompt for enable password
+  hpAnyKeyStatus: off                               # HP-style 'press any key' handling
+  hpAnyKeyPrmpt: "Press any key to continue"        # Prompt if hpAnyKeyStatus is enabled
+
+config:
+  linebreak: "n"                                    # Keep as "n". No effect, but rConfig before V8.3.2 fails without it. Line endings: commandLinebreak
+  paging: on                                        # Set to 'on' to disable CLI paging
+  pagingCmd: "skip-page-display"                    # Command to disable paging
+  resetPagingCmd: "page-display"                    # Command to re-enable paging
+  saveConfig: "wr mem"                              # Command to save running config
+  exitCmd: "quit"                                   # Command to end session

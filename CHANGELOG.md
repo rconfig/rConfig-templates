@@ -10,6 +10,9 @@ A major version here means paths changed. Every rename and deletion is mapped in
 
 ## [Unreleased]
 
+### Added
+- `brocade/brocade-netiron-ssh-enable.yml`: Brocade NetIron (MLXe, CER, CES), enable with username and password. Core and Pro (RCO-1305).
+
 ## [2.4.0] - 2026-12-10
 
 No paths changed. Nothing to re-point.
