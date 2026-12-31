@@ -31,11 +31,11 @@ the reply to the *next* command, and every command after that is answered out of
 A DTN-X relaying a command for another node still answers under its own system name:
 
 ``text
-   LXTNKYXAO4Z 26-09-12 19:53:38
+   EXAMPLEGW01 26-09-12 19:53:38
 M  3 COMPLD
 ``
 
-even when the command addressed `STLTND1Y`. So a routed reply cannot be confirmed by comparing the
+even when the command addressed `EXAMPL02`. So a routed reply cannot be confirmed by comparing the
 header to the TID, the way it can on a 6500. rConfig knows this and does not apply that check to
 this platform. Do not "fix" it.
 
@@ -59,7 +59,7 @@ genuinely answers `RTRV-NBR`, say so on the issue tracker and the special case w
 ## Records
 
 ``text
-"::TID=CSVLTNFCO1Y,NODEID=MA4623110007,ROUTERID=11.253.152.33"
+"::TID=EXAMPLERN03,NODEID=MA0000000003,ROUTERID=192.0.2.33"
 ``
 
 Keyword fields with an empty AID. `ROUTERID` is a routing identifier despite being shaped like an
